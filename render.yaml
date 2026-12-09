@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: telegram-autosender-pro
+    runtime: node
+    plan: starter
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: 20
+      - key: BOT_TOKEN
+        sync: false
+      - key: ADMIN_IDS
+        sync: false
+      - key: DATABASE_URL
+        fromDatabase:
+          name: telegram-autosender-db
+          property: connectionString
+      - key: WEBAPP_URL
+        sync: false
+      - key: STARS_PER_PACK
+        value: "10"
+      - key: SENDS_PER_PACK
+        value: "10"
+databases:
+  - name: telegram-autosender-db
+    plan: starter
