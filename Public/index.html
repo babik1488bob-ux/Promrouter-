@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AutoSender PRO</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#081326;--panel:#101f39;--panel2:#14294a;--blue:#3688ff;--muted:#91a7c7;--text:#f2f7ff}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#071326,#0b1c36 65%,#102b50);font:15px system-ui;color:var(--text);min-height:100vh}
+main{max-width:760px;margin:auto;padding:20px}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}.brand{font-size:21px;font-weight:800}.tag{color:#8fbdff;font-size:12px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.tile,.card{background:rgba(16,31,57,.94);border:1px solid #203a60;border-radius:17px;padding:15px;box-shadow:0 10px 28px #0002}.tile small{display:block;color:var(--muted);font-size:11px}.tile b{font-size:23px}
+.card{margin-top:13px}h2{font-size:16px;margin:0 0 12px}.muted{color:var(--muted);font-size:13px}textarea{width:100%;min-height:125px;resize:vertical;background:#08172d;color:white;border:1px solid #29466d;border-radius:12px;padding:13px;font:inherit;outline:none}
+button{border:0;border-radius:12px;padding:12px 15px;background:var(--blue);color:white;font-weight:700;font-size:14px;cursor:pointer}button:disabled{opacity:.5}.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin-top:10px}.secondary{background:#1b3558}.notice{margin-top:10px;color:#a9c1e2;font-size:12px;line-height:1.5}.chat,.hist{padding:10px 0;border-bottom:1px solid #263d5e}.chat:last-child,.hist:last-child{border:0}.chat label{display:flex;gap:10px;align-items:center}.chat input{accent-color:var(--blue);width:18px;height:18px}.status{color:#8ebaff}
+@media(max-width:440px){main{padding:14px}.stats{gap:7px}.tile{padding:11px}.tile b{font-size:19px}.tile small{font-size:10px}}
+</style></head><body><main>
+<div class="top"><div><div class="brand">🔷 AutoSender PRO</div><div class="tag">PRIVATE CONTROL PANEL</div></div><div class="tag">v1.2</div></div>
+<div class="stats"><div class="tile"><small>Бесплатно сегодня</small><b id="free">—</b></div><div class="tile"><small>Доп. отправки</small><b id="extra">—</b></div><div class="tile"><small>Доступно</small><b id="avail">—</b></div></div>
+<section class="card"><h2>🚀 Новая рассылка</h2><textarea id="message" maxlength="4000" placeholder="Напиши сообщение для выбранных чатов…"></textarea><div class="row"><button id="send">Отправить</button><button class="secondary" id="refresh">Обновить</button></div><div class="notice">Отправка выполняется только в чаты, куда добавлен бот и которые ты зарегистрировал командой /addchat. Не используй для нежелательных массовых сообщений.</div><div id="result" class="notice"></div></section>
+<section class="card"><h2>👥 Выбери чаты для отправки</h2><div class="row"><button class="secondary" id="selectAll">Выбрать все</button><button class="secondary" id="selectNone">Снять выбор</button></div><div id="chats" class="muted">Загрузка…</div></section>
+<section class="card"><h2>📜 История</h2><div id="history" class="muted">Загрузка…</div></section>
+</main><script>
+const tg=window.Telegram?.WebApp;tg?.ready();tg?.expand();
+const headers={"Content-Type":"application/json","x-telegram-init-data":tg?.initData||""};
+async function load(){try{const r=await fetch("/api/dashboard",{headers});const d=await r.json();if(!r.ok)throw Error(d.error||"Ошибка доступа");
+document.getElementById("free").textContent=d.freeRemaining+"/10";document.getElementById("extra").textContent=d.extra;document.getElementById("avail").textContent=d.available;
+document.getElementById("chats").innerHTML=d.chats.length?d.chats.map(c=>`<div class="chat"><label><input type="checkbox" class="chatpick" value="${c.chat_id}" checked><span>👥 ${safe(c.title)} <span class="muted">· ${c.chat_id}</span></span></label></div>`).join(""):"Чатов пока нет. Добавь бота в группу и отправь /addchat.";
+document.getElementById("history").innerHTML=d.history.length?d.history.map(h=>`<div class="hist">#${h.id} · ${h.succeeded}/${h.total} успешно · ошибок ${h.failed}<div class="muted">${new Date(h.created_at).toLocaleString("ru-RU")}</div></div>`).join(""):"История пока пуста.";
+}catch(e){document.getElementById("result").textContent=e.message;}}
+function safe(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+document.getElementById("refresh").onclick=load;
+document.getElementById("selectAll").onclick=()=>document.querySelectorAll(".chatpick").forEach(x=>x.checked=true);
+document.getElementById("selectNone").onclick=()=>document.querySelectorAll(".chatpick").forEach(x=>x.checked=false);
+document.getElementById("send").onclick=async()=>{const b=document.getElementById("send"),result=document.getElementById("result"),message=document.getElementById("message").value.trim();if(!message)return result.textContent="Напиши текст сообщения.";
+b.disabled=true;result.textContent="Отправка…";try{const r=await fetch("/api/send",{method:"POST",headers,body:JSON.stringify({message,chatIds:[...document.querySelectorAll(".chatpick:checked")].map(x=>x.value)})});const d=await r.json();if(!r.ok)throw Error(d.error||"Не удалось отправить");result.textContent=`Готово: ${d.succeeded} успешно, ${d.failed} ошибок. Осталось запусков: ${d.available}`;document.getElementById("message").value="";await load();}catch(e){result.textContent=e.message;}finally{b.disabled=false;}};
+load();
+</script></body></html>
